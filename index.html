@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Dagsa Photobooth</title>
+
+<style>
+body {
+  text-align: center;
+  font-family: Arial;
+  background: linear-gradient(to bottom, #ffffff, #f2f2f2);
+}
+
+h1 {
+  font-family: Impact, sans-serif;
+  font-size: 42px;
+}
+
+/* Camera */
+video {
+  border-radius: 20px;
+  border: 3px dashed black;
+  box-shadow: 4px 4px 0 black;
+}
+
+/* Glass buttons */
+button {
+  margin: 8px;
+  padding: 10px 18px;
+  border-radius: 14px;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  background: rgba(255,255,255,0.5);
+  border: 1px solid rgba(0,0,0,0.2);
+  box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+}
+
+button:hover {
+  transform: scale(1.05);
+}
+
+/* Photos */
+#strip {
+  margin-top: 20px;
+  padding: 12px;
+  border: 2px dashed black;
+  border-radius: 12px;
+  display: inline-block;
+}
+
+.photo {
+  width: 200px;
+  margin: 5px;
+  border-radius: 10px;
+  border: 2px solid black;
+  cursor: pointer;
+}
+
+/* Flash */
+#flash {
+  position: fixed;
+  width: 100%;
+  height: 100%;
+  background: white;
+  opacity: 0;
+  top: 0;
+  left: 0;
+  transition: 0.3s;
+}
+
+/* Filters */
+select {
+  padding: 8px;
+  margin-top: 10px;
+}
+
+</style>
+</head>
+
+<body>
+
+<h1>dagsa photobooth</h1>
+
+<video id="video" width="300" height="220" autoplay></video>
+
+<div>
+  <select id="filter">
+    <option value="none">Normal</option>
+    <option value="grayscale(1)">Grayscale</option>
+    <option value="sepia(1)">Sepia</option>
+    <option value="contrast(1.5)">High Contrast</option>
+    <option value="brightness(1.3)">Bright</option>
+  </select>
+</div>
+
+<br>
+
+<button onclick="capture()">📸 Capture</button>
+<button onclick="autoMode()">🎞️ Auto 4 Shots</button>
+<button onclick="download()">⬇️ Download</button>
+<button onclick="reset()">🔄 Reset</button>
+
+<canvas id="canvas" width="300" height="220"></canvas>
+
+<div id="strip"></div>
+
+<div id="flash"></div>
+
+<audio id="sound" src="https://www.soundjay.com/mechanical/camera-shutter-click-01.mp3"></audio>
+
+<script>
+const video = document.getElementById("video");
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+const strip = document.getElementById("strip");
+const flash = document.getElementById("flash");
+const sound = document.getElementById("sound");
+const filter = document.getElementById("filter");
+
+let photos = [];
+
+// Camera
+navigator.mediaDevices.getUserMedia({ video: true })
+.then(stream => video.srcObject = stream);
+
+// Capture
+function capture() {
+  if (photos.length >= 4) return alert("Max 4!");
+
+  ctx.filter = filter.value;
+
+  flash.style.opacity = 1;
+  setTimeout(()=>flash.style.opacity=0,100);
+
+  sound.currentTime = 0;
+  sound.play();
+
+  ctx.drawImage(video,0,0,300,220);
+
+  const data = canvas.toDataURL();
+  photos.push(data);
+
+  const img = document.createElement("img");
+  img.src = data;
+  img.className = "photo";
+
+  // click to delete
+  img.onclick = () => {
+    photos = photos.filter(p => p !== data);
+    img.remove();
+  };
+
+  strip.appendChild(img);
+}
+
+// Auto mode (4 shots)
+async function autoMode() {
+  for (let i=0;i<4;i++){
+    await new Promise(r=>setTimeout(r,1500));
+    capture();
+  }
+}
+
+// Reset
+function reset() {
+  photos = [];
+  strip.innerHTML = "";
+}
+
+// Download strip
+function download() {
+  if (!photos.length) return;
+
+  const final = document.createElement("canvas");
+  const fctx = final.getContext("2d");
+
+  final.width = 300;
+  final.height = photos.length * 220;
+
+  let y=0;
+
+  photos.forEach((p,i)=>{
+    const img = new Image();
+    img.src = p;
+
+    img.onload = ()=>{
+      fctx.drawImage(img,0,y);
+      y+=220;
+
+      if(i===photos.length-1){
+        const a = document.createElement("a");
+        a.href = final.toDataURL();
+        a.download = "dagsa_strip.png";
+        a.click();
+      }
+    };
+  });
+}
+</script>
+
+</body>
+</html>
